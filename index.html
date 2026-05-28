@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>PDF智能系统 - 对话模式</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'Inter', system-ui, -apple-system, 'Roboto', sans-serif;
+            margin: 0;
+            padding: 0;
+            background: #f7f9fc;
+            color: #1e2a3a;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* 头部导航 */
+        header {
+            background: #2c5e2e;
+            padding: 12px 24px;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        header button {
+            padding: 10px 28px;
+            border: none;
+            background: #e9f5e5;
+            color: #1e4620;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            border-radius: 40px;
+            transition: all 0.2s ease;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+
+        header button.active {
+            background: #f5e56b;
+            color: #2c3e0f;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            border: 1px solid #d4c34b;
+        }
+
+        /* 通用section容器 */
+        section {
+            display: none;
+            height: calc(100vh - 70px);
+            overflow: hidden;
+            padding: 0;
+        }
+
+        section.active {
+            display: flex;
+            flex-direction: row;
+            width: 100%;
+        }
+
+        /* 左侧面板通用样式 */
+        .panel-left {
+            width: 280px;
+            background: #ffffffdd;
+            backdrop-filter: blur(2px);
+            background: #ffffff;
+            border-right: 1px solid #e2e8f0;
+            padding: 24px 16px;
+            overflow-y: auto;
+            box-shadow: 2px 0 12px rgba(0,0,0,0.02);
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .panel-right {
+            flex: 1;
+            background: #fefef7;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* PDF 管理右侧iframe */
+        .pdf-container {
+            flex: 1;
+            padding: 20px;
+            background: #f1f3f4;
+        }
+
+        .pdf-frame {
+            width: 100%;
+            height: 100%;
+            border: none;
+            border-radius: 20px;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+            background: white;
+        }
+
+        /* ========= 对话模式样式 (类 deepseek) ========= */
+        .chat-main {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            width: 100%;
+            background: #ffffff;
+            position: relative;
+        }
+
+        /* 对话消息区域 */
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px 20px 20px 20px;
+            scroll-behavior: smooth;
+            background: #fafbfc;
+        }
+
+        /* 消息气泡结构 */
+        .message {
+            display: flex;
+            margin-bottom: 28px;
+            animation: fadeInUp 0.25s ease;
+        }
+
+        .message.user {
+            justify-content: flex-end;
+        }
+
+        .message.assistant {
+            justify-content: flex-start;
+        }
+
+        .message-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            background: #eef2ff;
+            margin-right: 12px;
+            flex-shrink: 0;
+        }
+
+        .message.user .message-avatar {
+            background: #2c5e2e;
+            color: white;
+            margin-right: 0;
+            margin-left: 12px;
+            order: 2;
+        }
+
+        .message-content {
+            max-width: 80%;
+            background: #ffffff;
+            padding: 12px 18px;
+            border-radius: 24px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+            font-size: 0.95rem;
+            line-height: 1.5;
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            border: 1px solid #e9edf2;
+        }
+
+        .message.user .message-content {
+            background: #2c5e2e;
+            color: white;
+            border-radius: 24px 24px 4px 24px;
+            border: none;
+        }
+
+        .message.assistant .message-content {
+            background: #f0f2f5;
+            border-radius: 24px 24px 24px 4px;
+            color: #1e293b;
+        }
+
+        /* 思考中 效果 */
+        .thinking {
+            background: #eef2ff;
+            color: #2563eb;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 500;
+        }
+
+        .thinking-dots::after {
+            content: " ...";
+            animation: dots 1.2s steps(3, end) infinite;
+            display: inline-block;
+            width: 28px;
+            text-align: left;
+        }
+
+        @keyframes dots {
+            0%, 20% { content: " ."; }
+            40% { content: " .."; }
+            60%, 100% { content: " ..."; }
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(12px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* 输入区域卡片 */
+        .chat-input-area {
+            background: white;
+            border-top: 1px solid #e9ecef;
+            padding: 16px 24px 24px 24px;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.02);
+        }
+
+        .input-wrapper {
+            display: flex;
+            gap: 12px;
+            align-items: flex-end;
+            background: #f8fafc;
+            border-radius: 32px;
+            padding: 8px 8px 8px 20px;
+            border: 1px solid #dce3ec;
+            transition: all 0.2s;
+        }
+
+        .input-wrapper:focus-within {
+            border-color: #2c5e2e;
+            box-shadow: 0 0 0 3px rgba(44,94,46,0.15);
+        }
+
+        .chat-input {
+            flex: 1;
+            border: none;
+            background: transparent;
+            resize: none;
+            font-size: 0.95rem;
+            font-family: inherit;
+            padding: 12px 0;
+            max-height: 120px;
+            outline: none;
+        }
+
+        .send-btn {
+            background: #2c5e2e;
+            border: none;
+            color: white;
+            width: 42px;
+            height: 42px;
+            border-radius: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: 0.2s;
+            font-size: 18px;
+        }
+
+        .send-btn:hover {
+            background: #1f4521;
+            transform: scale(0.96);
+        }
+
+        .send-btn:disabled {
+            background: #a0c2a2;
+            cursor: not-allowed;
+        }
+
+        /* 右侧历史记录抽屉 (隐藏/滑动) */
+        .history-drawer {
+            position: fixed;
+            right: -320px;
+            top: 70px;
+            width: 320px;
+            bottom: 0;
+            background: #ffffff;
+            box-shadow: -4px 0 20px rgba(0, 0, 0, 0.08);
+            transition: right 0.3s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            border-left: 1px solid #eef2f6;
+            border-radius: 20px 0 0 20px;
+            background: #fefefc;
+        }
+
+        .history-drawer.open {
+            right: 0;
+        }
+
+        .history-header {
+            padding: 20px 20px 12px;
+            border-bottom: 1px solid #e9ecef;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 700;
+            font-size: 1.1rem;
+            background: #f9fbfd;
+        }
+
+        .history-header button {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #6c757d;
+        }
+
+        .history-records {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+            font-size: 0.85rem;
+            color: #2d3e50;
+        }
+
+        .history-item {
+            background: #f8f9fc;
+            border-radius: 16px;
+            padding: 12px;
+            margin-bottom: 16px;
+            border-left: 4px solid #9acd32;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+        }
+
+        .history-question {
+            font-weight: 600;
+            color: #1e4620;
+            margin-bottom: 8px;
+        }
+
+        .history-answer {
+            color: #2c3e50;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .drawer-toggle-btn {
+            position: fixed;
+            right: 20px;
+            bottom: 100px;
+            background: #2c5e2e;
+            color: white;
+            border: none;
+            width: 48px;
+            height: 48px;
+            border-radius: 40px;
+            font-size: 22px;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            z-index: 25;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .drawer-toggle-btn:hover {
+            background: #1f4521;
+            transform: scale(1.02);
+        }
+
+        /* 左侧内部样式微调 */
+        .pdf-select-group, .upload-group {
+            background: #fef9e8;
+            padding: 16px;
+            border-radius: 24px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+        }
+
+        label, h3 {
+            margin: 0 0 8px 0;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #2c5e2e;
+        }
+
+        select, input, button:not(.send-btn):not(.drawer-toggle-btn) {
+            width: 100%;
+            padding: 10px;
+            border-radius: 24px;
+            border: 1px solid #cfdfc7;
+            background: white;
+            margin: 6px 0;
+        }
+
+        .action-btn {
+            background: #eaf5e4;
+            font-weight: 500;
+            transition: 0.15s;
+        }
+
+        .action-btn:hover {
+            background: #d0e4c0;
+        }
+
+        .status-text {
+            font-size: 0.8rem;
+            color: #558b2f;
+            margin-top: 6px;
+        }
+
+        /* 滚动条美化 */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <button id="tab1Btn" class="active" onclick="switchTab(1)">📄 PDF 管理</button>
+    <button id="tab2Btn" onclick="switchTab(2)">🤖 AI 对话模式</button>
+</header>
+
+<!-- PDF 管理 TAB -->
+<section id="tab1" class="active">
+    <div class="panel-left">
+        <div class="upload-group">
+            <h3>📁 上传 PDF</h3>
+            <input type="file" id="pdfFile" accept="application/pdf">
+            <button class="action-btn" onclick="uploadPDF()">⬆️ 上传</button>
+            <p id="uploadResult" class="status-text"></p>
+        </div>
+        <div class="pdf-select-group">
+            <h3>📄 最近 PDF</h3>
+            <select id="recentPDFs" onchange="showPDF()"></select>
+            <button class="action-btn" onclick="loadRecentPDFs()">🔄 刷新列表</button>
+        </div>
+    </div>
+    <div class="panel-right pdf-container">
+        <iframe id="pdfViewer" class="pdf-frame" title="PDF预览"></iframe>
+    </div>
+</section>
+
+<!-- AI 对话模式 TAB (类 deepseek 风格) -->
+<section id="tab2">
+    <div class="panel-left">
+        <div class="pdf-select-group">
+            <h3>📌 选择参考文档</h3>
+            <select id="recentPDFs2"></select>
+            <button class="action-btn" onclick="loadRecentPDFs2()">🔄 刷新列表</button>
+            <p class="status-text">对话将基于所选 PDF 内容回答</p>
+        </div>
+        <div class="upload-group">
+            <h3>💡 提示</h3>
+            <p style="font-size:0.8rem; color:#3b5c2a;">向AI提问文档中的任何细节，支持多轮对话。</p>
+        </div>
+    </div>
+    <div class="panel-right">
+        <div class="chat-main">
+            <div id="chatMessages" class="chat-messages">
+                <!-- 动态对话记录 -->
+                <div class="message assistant">
+                    <div class="message-avatar">🤖</div>
+                    <div class="message-content">你好！我是PDF智能助手。请从左侧选择一个PDF文档，然后向我提问任何关于文档内容的问题。</div>
+                </div>
+            </div>
+            <div class="chat-input-area">
+                <div class="input-wrapper">
+                    <textarea id="chatQuestionInput" class="chat-input" rows="1" placeholder="向AI提问关于当前PDF的内容..." style="resize: none;"></textarea>
+                    <button id="sendChatBtn" class="send-btn" onclick="sendChatMessage()">➤</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 右侧隐藏式历史记录抽屉 (提问记录) -->
+<div id="historyDrawer" class="history-drawer">
+    <div class="history-header">
+        <span>📋 最近提问记录</span>
+        <button id="closeDrawerBtn" onclick="toggleHistoryDrawer(false)">✕</button>
+    </div>
+    <div id="historyRecordsContainer" class="history-records">
+        <div style="color:#aaa; text-align:center; padding:20px;">暂无记录，提问后显示</div>
+    </div>
+</div>
+
+<button id="drawerToggleFab" class="drawer-toggle-btn" onclick="toggleHistoryDrawer(true)">📋</button>
+
+<script>
+    // ---------- 全局变量 ----------
+    let fullConversation = [];    // 存储对话 {role, content}
+    let currentPDFname = "";      // 当前对话所选PDF (用于提问时)
+    let isAwaitingAnswer = false;  // 防止重复发送
+
+    // 历史记录 (最多10条 Q&A 原始对)
+    let questionHistoryPairs = []; // 存储 {question, answer}
+
+    // DOM 元素
+    const chatMessagesDiv = document.getElementById('chatMessages');
+    const chatInput = document.getElementById('chatQuestionInput');
+    const sendBtn = document.getElementById('sendChatBtn');
+    const recentSelect2 = document.getElementById('recentPDFs2');
+
+    // ---------- 辅助函数: 渲染对话区域 ----------
+    function renderChatMessages() {
+        if (!chatMessagesDiv) return;
+        chatMessagesDiv.innerHTML = '';
+        if (fullConversation.length === 0) {
+            // 默认欢迎语
+            const welcomeDiv = document.createElement('div');
+            welcomeDiv.className = 'message assistant';
+            welcomeDiv.innerHTML = `
+                <div class="message-avatar">🤖</div>
+                <div class="message-content">你好！我是PDF智能助手。请从左侧选择一个PDF文档，然后向我提问任何关于文档内容的问题。</div>
+            `;
+            chatMessagesDiv.appendChild(welcomeDiv);
+        } else {
+            fullConversation.forEach(msg => {
+                const msgDiv = document.createElement('div');
+                msgDiv.className = `message ${msg.role === 'user' ? 'user' : 'assistant'}`;
+                if (msg.role === 'user') {
+                    msgDiv.innerHTML = `
+                        <div class="message-content">${escapeHtml(msg.content)}</div>
+                        <div class="message-avatar">🧑</div>
+                    `;
+                } else {
+                    msgDiv.innerHTML = `
+                        <div class="message-avatar">🤖</div>
+                        <div class="message-content">${escapeHtml(msg.content)}</div>
+                    `;
+                }
+                chatMessagesDiv.appendChild(msgDiv);
+            });
+        }
+        // 滚动到底部
+        chatMessagesDiv.scrollTop = chatMessagesDiv.scrollHeight;
+    }
+
+    // 简单防XSS
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        }).replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, function(c) {
+            return c;
+        });
+    }
+
+    // 显示“正在思考...”临时消息 (助手思考中)
+    let thinkingMsgElement = null;
+    function showThinking() {
+        if (thinkingMsgElement) removeThinking();
+        const thinkingDiv = document.createElement('div');
+        thinkingDiv.className = 'message assistant';
+        thinkingDiv.id = 'thinking-message';
+        thinkingDiv.innerHTML = `
+            <div class="message-avatar">🤖</div>
+            <div class="message-content thinking"><span>🤔 正在思考</span><span class="thinking-dots"></span></div>
+        `;
+        chatMessagesDiv.appendChild(thinkingDiv);
+        chatMessagesDiv.scrollTop = chatMessagesDiv.scrollHeight;
+        thinkingMsgElement = thinkingDiv;
+    }
+
+    function removeThinking() {
+        if (thinkingMsgElement && thinkingMsgElement.parentNode) {
+            thinkingMsgElement.remove();
+        }
+        thinkingMsgElement = null;
+    }
+
+    // 添加助手真实回复
+    function addAssistantMessage(text) {
+        removeThinking();
+        fullConversation.push({ role: 'assistant', content: text });
+        renderChatMessages();
+    }
+
+    // 添加用户消息
+    function addUserMessage(text) {
+        fullConversation.push({ role: 'user', content: text });
+        renderChatMessages();
+    }
+
+    // 更新历史记录抽屉 (基于 questionHistoryPairs)
+    function updateHistoryDrawer() {
+        const container = document.getElementById('historyRecordsContainer');
+        if (!container) return;
+        if (!questionHistoryPairs.length) {
+            container.innerHTML = '<div style="color:#aaa; text-align:center; padding:20px;">暂无记录，提问后显示</div>';
+            return;
+        }
+        let html = '';
+        // 展示最多10条，从新到旧 (我们存储时unshift)
+        questionHistoryPairs.slice(0, 10).forEach(pair => {
+            html += `
+                <div class="history-item">
+                    <div class="history-question">❓ ${escapeHtml(pair.question.length > 80 ? pair.question.substring(0,80)+'...' : pair.question)}</div>
+                    <div class="history-answer">✨ ${escapeHtml(pair.answer.length > 120 ? pair.answer.substring(0,120)+'...' : pair.answer)}</div>
+                </div>
+            `;
+        });
+        container.innerHTML = html;
+    }
+
+    // 存储新问答记录 (右侧隐藏记录)
+    function addHistoryRecord(question, answer) {
+        questionHistoryPairs.unshift({ question: question, answer: answer });
+        if (questionHistoryPairs.length > 10) questionHistoryPairs.pop();
+        updateHistoryDrawer();
+    }
+
+    // 抽屉控制
+    function toggleHistoryDrawer(open) {
+        const drawer = document.getElementById('historyDrawer');
+        if (open) {
+            drawer.classList.add('open');
+        } else {
+            drawer.classList.remove('open');
+        }
+    }
+
+    // 关闭点击外部简单处理
+    document.addEventListener('click', function(e) {
+        const drawer = document.getElementById('historyDrawer');
+        const toggleBtn = document.getElementById('drawerToggleFab');
+        if (drawer && drawer.classList.contains('open')) {
+            if (!drawer.contains(e.target) && e.target !== toggleBtn && !toggleBtn.contains(e.target)) {
+                toggleHistoryDrawer(false);
+            }
+        }
+    });
+
+    // ---------- 核心AI提问逻辑 (带思考效果) ----------
+    async function sendChatMessage() {
+        if (isAwaitingAnswer) {
+            alert("请等待当前问题回答完成~");
+            return;
+        }
+        let questionText = chatInput.value.trim();
+        if (!questionText) {
+            alert("请输入问题内容");
+            return;
+        }
+        // 获取当前选中的 PDF
+        const selectedPDF = recentSelect2.value;
+        if (!selectedPDF) {
+            alert("请从左侧选择一个PDF文档后再提问");
+            return;
+        }
+        currentPDFname = selectedPDF;
+
+        // 添加用户消息到界面
+        addUserMessage(questionText);
+        chatInput.value = '';
+        // 调整输入框高度
+        chatInput.style.height = 'auto';
+
+        // 显示思考中...
+        showThinking();
+        isAwaitingAnswer = true;
+        sendBtn.disabled = true;
+
+        try {
+            const formData = new FormData();
+            formData.append("pdf_name", currentPDFname);
+            formData.append("question", questionText);
+
+            const response = await fetch("/ask/", {
+                method: "POST",
+                body: formData
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: 请求失败`);
+            }
+            const data = await response.json();
+            const answerText = data.answer || "抱歉，未获取到有效答案。";
+            // 移除思考，添加助手回复
+            addAssistantMessage(answerText);
+            // 存入历史记录 (右侧抽屉)
+            addHistoryRecord(questionText, answerText);
+        } catch (err) {
+            console.error(err);
+            removeThinking();
+            addAssistantMessage(`❌ 提问出错: ${err.message || "网络错误，请检查后端服务是否运行"}`);
+        } finally {
+            isAwaitingAnswer = false;
+            sendBtn.disabled = false;
+            chatInput.focus();
+        }
+    }
+
+    // 回车发送 (Ctrl+Enter 换行, Enter直接发送)
+    function handleChatInputKeydown(e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            sendChatMessage();
+        }
+    }
+
+    // ---------- PDF 管理相关 API 调用 (复用原逻辑) ----------
+    async function uploadPDF() {
+        const fileInput = document.getElementById("pdfFile");
+        if (!fileInput.files.length) { alert("请选择 PDF 文件"); return; }
+        const formData = new FormData();
+        formData.append("file", fileInput.files[0]);
+        try {
+            const response = await fetch("/upload_pdf/", { method: "POST", body: formData });
+            if (!response.ok) throw new Error(`HTTP错误 ${response.status}`);
+            const data = await response.json();
+            document.getElementById("uploadResult").innerText = data.message || "上传成功";
+            await loadRecentPDFs();
+            await loadRecentPDFs2();  // 同步更新对话侧下拉
+        } catch (err) {
+            document.getElementById("uploadResult").innerText = `上传失败: ${err}`;
+        }
+    }
+
+    async function loadRecentPDFs() {
+        try {
+            const response = await fetch("/recent_pdfs/");
+            if (!response.ok) throw new Error("获取列表失败");
+            const data = await response.json();
+            const select = document.getElementById("recentPDFs");
+            select.innerHTML = "";
+            (data.recent || []).forEach(name => {
+                const option = document.createElement("option");
+                option.value = name;
+                option.text = name;
+                select.add(option);
+            });
+            showPDF();
+        } catch (err) {
+            console.warn("loadRecentPDFs error", err);
+        }
+    }
+
+    async function loadRecentPDFs2() {
+        try {
+            const response = await fetch("/recent_pdfs/");
+            if (!response.ok) throw new Error("获取列表失败");
+            const data = await response.json();
+            const select = document.getElementById("recentPDFs2");
+            select.innerHTML = "";
+            (data.recent || []).forEach(name => {
+                const option = document.createElement("option");
+                option.value = name;
+                option.text = name;
+                select.add(option);
+            });
+            // 默认选中第一个（如果有）
+            if (select.options.length > 0 && !currentPDFname) {
+                currentPDFname = select.value;
+            } else if (select.options.length > 0 && currentPDFname) {
+                // 保持原有选中项如果存在
+                let exists = false;
+                for(let i=0; i<select.options.length; i++) {
+                    if(select.options[i].value === currentPDFname) exists = true;
+                }
+                if(!exists && select.options.length) currentPDFname = select.value;
+                if(currentPDFname) select.value = currentPDFname;
+            }
+        } catch(err) {
+            console.warn(err);
+        }
+    }
+
+    function showPDF() {
+        const pdfName = document.getElementById("recentPDFs").value;
+        if (pdfName) {
+            document.getElementById("pdfViewer").src = `/pdfs/${encodeURIComponent(pdfName)}`;
+        }
+    }
+
+    // 切换页面时的同步
+    function switchTab(tab) {
+        document.getElementById("tab1").classList.remove("active");
+        document.getElementById("tab2").classList.remove("active");
+        document.getElementById("tab1Btn").classList.remove("active");
+        document.getElementById("tab2Btn").classList.remove("active");
+
+        if (tab === 1) {
+            document.getElementById("tab1").classList.add("active");
+            document.getElementById("tab1Btn").classList.add("active");
+            loadRecentPDFs();
+        } else {
+            document.getElementById("tab2").classList.add("active");
+            document.getElementById("tab2Btn").classList.add("active");
+            loadRecentPDFs2().then(() => {
+                // 加载完成可做额外初始化
+                if (recentSelect2 && recentSelect2.options.length > 0 && !currentPDFname) {
+                    currentPDFname = recentSelect2.value;
+                }
+            });
+            // 重绘对话保持记录
+            renderChatMessages();
+            updateHistoryDrawer();
+        }
+    }
+
+    // 初始化设置, 监听输入框事件
+    function init() {
+        loadRecentPDFs();
+        loadRecentPDFs2().then(() => {
+            if (recentSelect2 && recentSelect2.options.length) {
+                currentPDFname = recentSelect2.value;
+            }
+        });
+        chatInput.addEventListener('keydown', handleChatInputKeydown);
+        // 自动调节输入框高度
+        chatInput.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = Math.min(100, this.scrollHeight) + 'px';
+        });
+        // 关闭按钮事件重绑定
+        const closeDrawer = document.getElementById('closeDrawerBtn');
+        if(closeDrawer) closeDrawer.onclick = () => toggleHistoryDrawer(false);
+        // 初始隐藏抽屉关闭状态
+        toggleHistoryDrawer(false);
+    }
+
+    init();
+</script>
+</body>
+</html>

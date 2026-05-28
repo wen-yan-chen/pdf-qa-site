@@ -1,0 +1,38 @@
+{
+    "student_id": "20240264",
+    "recent_pdfs": [
+        "\u57fa\u4e8e\u591a\u6a21\u6001\u6570\u636e\u7684\u9752\u5149\u773c\u5206\u7ea7\u7b97\u6cd5\u7814\u7a76_\u90ed\u601d\u96e8.pdf",
+        "\u57fa\u4e8e\u591a\u6a21\u6001\u878d\u5408\u7684\u5fc3\u7406\u5065\u5eb7\u667a\u80fd\u8bc4\u4f30\u65b9\u6cd5\u7814\u7a76\u4e0e\u5b9e\u73b0_\u9ad8\u5a9b\u5a9b.pdf",
+        "\u57fa\u4e8e\u591a\u6a21\u6001\u878d\u5408\u7684\u963f\u5c14\u8328\u6d77\u9ed8\u75c7\u5206\u7c7b\u7b97\u6cd5\u7814\u7a76_\u738b\u6052.pdf",
+        "\u57fa\u4e8eTransformer\u7684\u65f6\u5e8f\u591a\u6a21\u6001\u60c5\u7eea\u8bc6\u522b\u7cfb\u7edf_\u674e\u8d24\u6ee8.pdf"
+    ],
+    "system_config": {
+        "max_history": 10,
+        "supported_formats": [
+            ".pdf"
+        ],
+        "max_file_size_mb": 50,
+        "api_model": "deepseek-ai/DeepSeek-V3",
+        "extraction_features": [
+            "text",
+            "tables",
+            "formulas"
+        ]
+    },
+    "statistics": {
+        "total_uploads": 0,
+        "total_questions": 0,
+        "last_upload_time": null,
+        "last_question_time": null
+    },
+    "user_preferences": {
+        "theme": "light",
+        "auto_render_math": true,
+        "table_display_mode": "markdown"
+    },
+    "performance_metrics": {
+        "average_extraction_time_ms": 0,
+        "average_api_response_time_ms": 0,
+        "success_rate": 100
+    }
+}
